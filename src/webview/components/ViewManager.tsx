@@ -128,7 +128,10 @@ export function ViewManager() {
   const terms = useMemo(() => searchTerms(query), [query]);
   const sessions = useMemo(() => filterSessions(allSessions, terms), [allSessions, terms]);
   const searching = terms.length > 0;
-  const count = (st: AgentSession['state']) => sessions.filter((s) => s.state === st && !s.hidden).length;
+  // The summary pills count the whole board, not the search results: a search left in the box
+  // (it persists across reloads) made the board look stale, e.g. "1 working" while three
+  // sessions were busy. The search box shows its own "N of M".
+  const count = (st: AgentSession['state']) => listed.filter((s) => s.state === st && !s.hidden).length;
   const View = view.component;
 
   return (
