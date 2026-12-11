@@ -17,12 +17,13 @@
 | 0.8.0 | 2026-11-06 | List view columns: resize, reorder, hide, and optional Last prompt / Path / Agent / Started |
 | 0.8.1 | 2026-11-08 | The board no longer goes stale when left untouched (regular resend, self-heal) |
 | 0.9.0 | 2026-11-09 | Remove a session from the board: hide it, or end an orphan's process |
+| 0.10.0 | 2026-12-11 | For agents and scripts: MCP server and `agent-sessions` command line (read-only), Connect an Agent; Sponsor button |
 
 The "Waiting on you" column was confirmed working in real use on 2026-10-23. Claude Code's status files do report sessions waiting for approval, so no hook is needed.
 
 ## Next
 
-- [ ] **Agents can read the board (next release).** A command line (`agent-sessions`) and an MCP server, built from one tool list with the [four-ounces-agent kit](https://github.com/kratner/four-ounces-agent): sessions waiting on you, what's running, one session, its resume command, and history search. All read-only. Built and tested; releases with the Sponsor button.
+- [x] **Agents can read the board (shipped in 0.10.0).** A command line (`agent-sessions`) and an MCP server, built from one tool list with the [four-ounces-agent kit](https://github.com/kratner/four-ounces-agent): sessions waiting on you, what's running, one session, its resume command, and history search. All read-only. Shipped with the Sponsor button.
   - The reading code moved to `src/sources/claudeCodeReader.ts` (no VS Code imports), shared by the board and the agent tools, so they can't disagree.
   - The bundles ship in the extension as `dist/cli.mjs` and `dist/mcp.mjs`.
   - Installing (Keith, 2026-12-11: option a): the extension's own folder changes with every update, so on each start it copies them to `<global storage>/agent/`, and **Agent Sessions: Connect an Agent** hands out that path (runs `claude mcp add`, or copies MCP settings or the command line). No npm package for now.

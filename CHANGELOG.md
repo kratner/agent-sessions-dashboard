@@ -2,7 +2,9 @@
 
 Each version starts with a short summary, then the details. The same text becomes that version's notes on the [Releases page](https://github.com/kratner/agent-sessions-dashboard/releases).
 
-## Unreleased
+## 0.10.0 (2026-12-11)
+
+Claude, or any script, can now ask what the board shows: which sessions are waiting on you, what's running, and where you did something weeks ago. Run **Agent Sessions: Connect an Agent** to set it up.
 
 - **For agents and scripts: a command line and an MCP server.** The extension now carries `agent-sessions`, a command line, and an MCP server, so Claude (or any script) can ask what the board shows. Both only read, like the board.
   - `agent-sessions waiting`: the sessions waiting on you, and what each is waiting for.
