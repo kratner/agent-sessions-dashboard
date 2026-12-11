@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { connectAgent, installAgent } from './connectAgent';
 import { DashboardPanel, VIEW_TYPE } from './dashboardPanel';
 import { HistoryService } from './history/historyService';
 import { initLog, log } from './log';
@@ -28,6 +29,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     path.join(context.globalStorageUri.fsPath, 'history-index-v1.json'),
   );
 
+  // Keep the agent command line and MCP server at a path that survives updates (see connectAgent.ts).
+  void installAgent(context);
+
   const statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusItem.command = 'agentSessions.openDashboard';
   const updateStatus = (sessions: AgentSession[]) => {
@@ -54,6 +58,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     store.onDidChange(updateStatus),
     vscode.commands.registerCommand('agentSessions.openDashboard', () => DashboardPanel.show(context, store, history)),
     vscode.commands.registerCommand('agentSessions.refresh', () => store.refresh()),
+    vscode.commands.registerCommand('agentSessions.connectAgent', () => connectAgent(context)),
     vscode.window.registerWebviewPanelSerializer(VIEW_TYPE, {
       async deserializeWebviewPanel(panel) {
         DashboardPanel.revive(panel, context, store, history);

@@ -23,6 +23,7 @@ Works with Claude Code today, and built so other agents can be added as sources.
 - **Every session, wherever it runs.** It shows agents in VS Code panels, in a terminal and in the background, across all your project folders.
 - **Click to open.** Clicking a card brings a session in this window to the front: its editor tab, or the terminal it's running in. An ended session is resumed. For a session running elsewhere, it tells you where.
 - **Resume ended sessions.** **Copy resume** puts the agent's resume command for that session (for Claude Code, `claude --resume`) on your clipboard.
+- **For agents and scripts too.** Claude, or any script, can ask what the board shows: who's waiting on you, what's running, and your past sessions. Run **Agent Sessions: Connect an Agent** to add the built-in MCP server to Claude Code, or use the `agent-sessions` command line. See [For agents and scripts](#for-agents-and-scripts).
 - **Clear out orphans.** The **×** on a card (or **Remove** in the list) hides a session, or ends its process when nothing else can reach it, such as a closed desktop-app chat whose process is still running. A hidden session comes back if it does anything new; **N hidden** in the toolbar shows hidden sessions again, with **Unhide**.
 - **Two looks.** The Four Ounces look by default (warm ink, or warm paper when VS Code uses a light theme, with Old Gold marking what needs you), or follow your VS Code color theme.
 - **Easy to install and update.** Install it from the VS Code Marketplace, which keeps it up to date.
@@ -93,12 +94,37 @@ Click **History** next to the search box. While it's on, a **From history** sect
 
 ![History search: past sessions below the current ones, with a match inside a subagent](media/screenshots/history-brand.png)
 
+## For agents and scripts
+
+The extension includes an MCP server and a command line, so an agent can read what the board shows. Ask Claude "is anything waiting on me?" or "find the session where I fixed the parser and give me its resume command".
+
+**To connect:** run **Agent Sessions: Connect an Agent** from the Command Palette, then pick one of:
+
+- **Add to Claude Code:** runs `claude mcp add agent-sessions -s user -- node "…/mcp.mjs"` in a terminal, so every Claude Code session can use it.
+- **Copy MCP settings for another app:** an `mcpServers` entry for Claude Desktop, Cursor and other MCP clients.
+- **Copy the command line:** for scripts, or to alias as `agent-sessions` in your shell.
+
+**The five tools** (MCP name, then command line):
+
+| Tool | Command | What it gives |
+| --- | --- | --- |
+| `agent_sessions_sessions_waiting` | `agent-sessions waiting` | Sessions waiting on you, and what each is waiting for |
+| `agent_sessions_sessions_list` | `agent-sessions ls [--ended] [--state …]` | What's running: waiting, working, idle. Ended sessions with `--ended` |
+| `agent_sessions_session_get` | `agent-sessions session get <id>` | One session, by id, the start of its id, or its title |
+| `agent_sessions_resume_command` | `agent-sessions session resume <id>` | The command that resumes it. It runs nothing, and warns if the session is still running |
+| `agent_sessions_history_search` | `agent-sessions search <words>` | Every past session, like the board's History search |
+
+Add `--json` to any command for JSON.
+
+**How it's kept read-only:** none of the tools can start, stop or change a session. The extension copies the server and command line into its own storage folder on each start, so the path you set up keeps working after updates. They need [Node.js](https://nodejs.org/) 20 or later, which Claude Code's npm install already brings; **Connect an Agent** warns you if it's missing. The command line keeps its own history index in your cache folder.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | **Agent Sessions: Open Dashboard** | Opens the dashboard in an editor tab, or brings it to the front |
 | **Agent Sessions: Refresh Sessions** | Re-reads session files immediately |
+| **Agent Sessions: Connect an Agent** | Lets Claude or a script read the board: adds the MCP server to Claude Code, or copies its settings or the command line |
 | **Agent Sessions: Check for Updates** | Checks GitHub for a newer release and offers to install it |
 
 ## Settings
@@ -137,6 +163,7 @@ To match sessions to running programs, it also looks up process information, rea
 - VS Code 1.94 or newer.
 - Claude Code on the same machine.
 - Windows or macOS. Tested on both.
+- For the MCP server and command line only: Node.js 20 or newer.
 
 ## Known limitations
 

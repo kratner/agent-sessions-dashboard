@@ -22,10 +22,10 @@ The "Waiting on you" column was confirmed working in real use on 2026-10-23. Cla
 
 ## Next
 
-- [ ] **Agents can read the board (next release).** A command line (`agent-sessions`) and an MCP server, built from one tool list with the [four-ounces-agent kit](https://github.com/kratner/four-ounces-agent): sessions waiting on you, what's running, one session, its resume command, and history search. All read-only. Built and tested; still to decide how people install it (see below), then release with the Sponsor button.
+- [ ] **Agents can read the board (next release).** A command line (`agent-sessions`) and an MCP server, built from one tool list with the [four-ounces-agent kit](https://github.com/kratner/four-ounces-agent): sessions waiting on you, what's running, one session, its resume command, and history search. All read-only. Built and tested; releases with the Sponsor button.
   - The reading code moved to `src/sources/claudeCodeReader.ts` (no VS Code imports), shared by the board and the agent tools, so they can't disagree.
   - The bundles ship in the extension as `dist/cli.mjs` and `dist/mcp.mjs`.
-  - Open: how a user gets a stable path to them. The extension's own folder changes with every update. Options: the extension copies them to a fixed folder and a command shows the `claude mcp add` line; or a separate npm package (`npx agent-sessions`).
+  - Installing (Keith, 2026-12-11: option a): the extension's own folder changes with every update, so on each start it copies them to `<global storage>/agent/`, and **Agent Sessions: Connect an Agent** hands out that path (runs `claude mcp add`, or copies MCP settings or the command line). No npm package for now.
 - [ ] **Notifications from outside VS Code.** With the command line, a script can tell you when a session starts waiting on you (phone, menu bar) even when VS Code isn't in front.
 - [ ] Optionally publish to [Open VSX](https://open-vsx.org) as well, for Cursor and VSCodium users.
 - [ ] Verified-publisher badge for Four Ounces: possible once the extension has been on the Marketplace for 6 months. The Marketplace blocked fourounces.live in the publisher profile, so the domain to verify is still open.

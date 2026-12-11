@@ -11,6 +11,7 @@ Each version starts with a short summary, then the details. The same text become
   - `agent-sessions session resume <id>`: the command that resumes it. It runs nothing, and warns if the session is still running.
   - `agent-sessions search <words>`: your whole session history, like the board's History search.
   - Add `--json` to any command for JSON. The MCP server offers the same five tools (`agent_sessions_*`).
+  - **Agent Sessions: Connect an Agent** sets it up: it adds the server to Claude Code in a terminal, or copies the MCP settings for another app, or the command line. The extension keeps both in its storage folder, so the setup survives updates. They need Node.js 20 or later.
 - **Summary counts while searching.** The waiting / working / idle counts in the header always count the whole board. They used to count only the search results, so a search left in the box made the board look out of date.
 - **Sponsor button.** The Marketplace page and the Extensions view show a Sponsor button linking to Four Ounces on Ko-fi (ko-fi.com/fourounces). The extension stays free.
 
