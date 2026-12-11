@@ -27,7 +27,7 @@ Works with Claude Code today, and built so other agents can be added as sources.
 - **Clear out orphans.** The **×** on a card (or **Remove** in the list) hides a session, or ends its process when nothing else can reach it, such as a closed desktop-app chat whose process is still running. A hidden session comes back if it does anything new; **N hidden** in the toolbar shows hidden sessions again, with **Unhide**.
 - **Two looks.** The Four Ounces look by default (warm ink, or warm paper when VS Code uses a light theme, with Old Gold marking what needs you), or follow your VS Code color theme.
 - **Easy to install and update.** Install it from the VS Code Marketplace, which keeps it up to date.
-- **Read-only and local.** It reads files your agents already write on your machine. It never starts, stops or changes a session, and none of your data leaves the machine. The history index is stored locally, in the extension's own storage. Its only network requests are for updates: copies installed from a `.vsix` ask GitHub once a day for the latest release, sending nothing about you (you can turn this off), and download it if you choose to update. On Windows it also asks PowerShell about running processes; see [How it works](#how-it-works).
+- **Local, and hands-off unless you ask.** It reads files your agents already write on your machine, and none of your data leaves the machine. It never starts or changes a session. The one exception is **End Process** on a card, which stops an orphaned session's process when you choose it; the conversation stays on disk and can still be resumed. The agent tools (MCP server and command line) only read. The history index is stored locally, in the extension's own storage. Its only network requests are for updates: copies installed from a `.vsix` ask GitHub once a day for the latest release, sending nothing about you (you can turn this off), and download it if you choose to update. On Windows it also asks PowerShell about running processes; see [How it works](#how-it-works).
 
 ![List view](media/screenshots/list-brand.png)
 
@@ -116,7 +116,9 @@ The extension includes an MCP server and a command line, so an agent can read wh
 
 Add `--json` to any command for JSON.
 
-**How it's kept read-only:** none of the tools can start, stop or change a session. The extension copies the server and command line into its own storage folder on each start, so the path you set up keeps working after updates. They need [Node.js](https://nodejs.org/) 20 or later, which Claude Code's npm install already brings; **Connect an Agent** warns you if it's missing. The command line keeps its own history index in your cache folder.
+**Read-only.** None of the tools can start, stop or change a session.
+
+**Kept up to date.** The extension copies the server and command line into its own storage folder on each start, so the path you set up keeps working after updates. They need [Node.js](https://nodejs.org/) 20 or later, which Claude Code's npm install already brings; **Connect an Agent** warns you if it's missing. The command line keeps its own history index in your cache folder.
 
 ## Commands
 
