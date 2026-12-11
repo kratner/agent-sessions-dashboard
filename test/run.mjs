@@ -14,6 +14,10 @@ await esbuild.build({ entryPoints, outdir, bundle: true, platform: 'node', forma
   // Code under test that imports 'vscode' gets a small stand-in (test/vscodeStub.ts).
   alias: { vscode: './test/vscodeStub.ts' } });
 
-const files = readdirSync(outdir).map((f) => join(outdir, f));
+// The MCP server as it ships (ESM, everything bundled), for test/agent.test.ts to start over stdio.
+await esbuild.build({ entryPoints: ['src/agent/mcp.ts'], outfile: join(outdir, 'mcp.mjs'), bundle: true, platform: 'node', format: 'esm', target: 'node20', logLevel: 'warning',
+  banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" } });
+
+const files = readdirSync(outdir).filter((f) => f.endsWith('.cjs')).map((f) => join(outdir, f));
 const result = spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' });
 process.exit(result.status ?? 1);

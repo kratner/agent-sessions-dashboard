@@ -4,6 +4,14 @@ Each version starts with a short summary, then the details. The same text become
 
 ## Unreleased
 
+- **For agents and scripts: a command line and an MCP server.** The extension now carries `agent-sessions`, a command line, and an MCP server, so Claude (or any script) can ask what the board shows. Both only read, like the board.
+  - `agent-sessions waiting`: the sessions waiting on you, and what each is waiting for.
+  - `agent-sessions ls`: what is running (add `--ended` for recently ended sessions).
+  - `agent-sessions session get <id>`: one session, by id, the start of its id, or its title.
+  - `agent-sessions session resume <id>`: the command that resumes it. It runs nothing, and warns if the session is still running.
+  - `agent-sessions search <words>`: your whole session history, like the board's History search.
+  - Add `--json` to any command for JSON. The MCP server offers the same five tools (`agent_sessions_*`).
+- **Summary counts while searching.** The waiting / working / idle counts in the header always count the whole board. They used to count only the search results, so a search left in the box made the board look out of date.
 - **Sponsor button.** The Marketplace page and the Extensions view show a Sponsor button linking to Four Ounces on Ko-fi (ko-fi.com/fourounces). The extension stays free.
 
 ## 0.9.0 (2026-11-09)

@@ -42,6 +42,19 @@ const webview = {
   define: { 'process.env.NODE_ENV': JSON.stringify(production ? 'production' : 'development') },
 };
 
+// The command line and MCP server for agents (src/agent). ESM, because they use top-level await;
+// the banner gives bundled CommonJS dependencies a working require() for Node built-ins.
+const agent = {
+  ...common,
+  entryPoints: { cli: 'src/agent/cli.ts', mcp: 'src/agent/mcp.ts' },
+  outdir: 'dist',
+  outExtension: { '.js': '.mjs' },
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  banner: { js: "#!/usr/bin/env node\nimport { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+};
+
 const builtins = new Set(builtinModules);
 const isNodeBuiltin = (p) => p.startsWith('node:') || builtins.has(p) || builtins.has(p.split('/')[0]);
 
@@ -63,14 +76,15 @@ function checkLeaks(label, metafile, isAllowed) {
 }
 
 if (watch) {
-  const contexts = await Promise.all([esbuild.context(host), esbuild.context(webview)]);
+  const contexts = await Promise.all([esbuild.context(host), esbuild.context(webview), esbuild.context(agent)]);
   await Promise.all(contexts.map((ctx) => ctx.watch()));
 } else {
   if (production) rmSync('dist', { recursive: true, force: true });
-  const [hostResult, webviewResult] = await Promise.all([esbuild.build(host), esbuild.build(webview)]);
+  const [hostResult, webviewResult, agentResult] = await Promise.all([esbuild.build(host), esbuild.build(webview), esbuild.build(agent)]);
   const ok = [
     checkLeaks('extension host', hostResult.metafile, (p) => p === 'vscode' || isNodeBuiltin(p)),
     checkLeaks('webview', webviewResult.metafile, () => false),
+    checkLeaks('agent CLI + MCP', agentResult.metafile, isNodeBuiltin),
   ].every(Boolean);
   if (!ok) process.exit(1);
 }

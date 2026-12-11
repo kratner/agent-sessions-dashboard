@@ -201,6 +201,15 @@ export class HistoryIndex {
    * Sessions whose own text, or one of whose subagents' text, contains every term.
    * Subagent matches roll up to their parent session. Newest first.
    */
+  /** Every top-level session in the index (no subagents), newest first: for looking one up by id or title. */
+  sessions(): { sessionId: string; title: string; cwd?: string; lastActivity: number }[] {
+    const out = [];
+    for (const e of this.entries.values()) {
+      if (!e.agentId) out.push({ sessionId: e.sessionId, title: sessionTitle(e), cwd: e.cwd, lastActivity: e.mtime });
+    }
+    return out.sort((a, b) => b.lastActivity - a.lastActivity);
+  }
+
   search(terms: string[], opts: { includeSubagents: boolean; exclude?: Set<string> }): HistoryHit[] {
     if (terms.length === 0) return [];
     const groups = new Map<string, { parent?: TranscriptEntry; subs: TranscriptEntry[] }>();
