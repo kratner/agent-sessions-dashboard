@@ -2,7 +2,9 @@
 
 Each version starts with a short summary, then the details. The same text becomes that version's notes on the [Releases page](https://github.com/kratner/agent-sessions-dashboard/releases).
 
-## Unreleased
+## 0.11.0 (2026-12-11)
+
+Agent Sessions can now tell you when a session is waiting on you while you're away from VS Code: run `agent-sessions watch` for a desktop notification, or hook it to your phone.
 
 - **Alerts outside VS Code: `agent-sessions watch`.** Keeps running and tells you when a session has been waiting on you for 30 seconds (`--after`), with a desktop notification on macOS, Windows or Linux, and/or your own command (`--run`) for a phone push or a chat message. One alert per wait; a prompt you answer straight away never alerts. `--test` sends one alert now.
 - `agent-sessions watch --help` shows its options (four-ounces-agent kit 0.1.2).

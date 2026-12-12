@@ -17,6 +17,7 @@
 | 0.8.0 | 2026-11-06 | List view columns: resize, reorder, hide, and optional Last prompt / Path / Agent / Started |
 | 0.8.1 | 2026-11-08 | The board no longer goes stale when left untouched (regular resend, self-heal) |
 | 0.9.0 | 2026-11-09 | Remove a session from the board: hide it, or end an orphan's process |
+| 0.11.0 | 2026-12-11 | Alerts outside VS Code: `agent-sessions watch` (desktop notification and/or your own command) |
 | 0.10.0 | 2026-12-11 | For agents and scripts: MCP server and `agent-sessions` command line (read-only), Connect an Agent; Sponsor button |
 
 The "Waiting on you" column was confirmed working in real use on 2026-10-23. Claude Code's status files do report sessions waiting for approval, so no hook is needed.
@@ -27,7 +28,7 @@ The "Waiting on you" column was confirmed working in real use on 2026-10-23. Cla
   - The reading code moved to `src/sources/claudeCodeReader.ts` (no VS Code imports), shared by the board and the agent tools, so they can't disagree.
   - The bundles ship in the extension as `dist/cli.mjs` and `dist/mcp.mjs`.
   - Installing (Keith, 2026-12-11: option a): the extension's own folder changes with every update, so on each start it copies them to `<global storage>/agent/`, and **Agent Sessions: Connect an Agent** hands out that path (runs `claude mcp add`, or copies MCP settings or the command line). No npm package for now.
-- [x] **Notifications from outside VS Code (built, ships in the next release).** `agent-sessions watch` alerts once a session has waited 30 s: a desktop notification, and/or a `--run` command (Keith's Mac: `--run phone` into MingChat). One alert per wait. Pure timing logic in `WaitingTracker` (`src/agent/watch.ts`), tested.
+- [x] **Notifications from outside VS Code (shipped in 0.11.0).** `agent-sessions watch` alerts once a session has waited 30 s: a desktop notification, and/or a `--run` command (Keith's Mac: `--run phone` into MingChat). One alert per wait. Pure timing logic in `WaitingTracker` (`src/agent/watch.ts`), tested.
   - Later, if wanted: start it at login from **Connect an Agent** (a LaunchAgent on macOS, a Startup shortcut on Windows).
 - [ ] Optionally publish to [Open VSX](https://open-vsx.org) as well, for Cursor and VSCodium users.
 - [ ] Verified-publisher badge for Four Ounces: possible once the extension has been on the Marketplace for 6 months. The Marketplace blocked fourounces.live in the publisher profile, so the domain to verify is still open.
