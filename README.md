@@ -116,7 +116,15 @@ The extension includes an MCP server and a command line, so an agent can read wh
 
 Add `--json` to any command for JSON.
 
-**Read-only.** None of the tools can start, stop or change a session.
+**Alerts outside VS Code.** `agent-sessions watch` keeps running and tells you when a session has been waiting on you for 30 seconds, so a prompt you answer straight away never alerts. It shows a desktop notification (macOS, Windows, Linux) and can run your own command too, for a phone push or a chat message: the command gets the message on stdin and in `AGENT_SESSIONS_MESSAGE` (plus `_ID`, `_TITLE`, `_WAITING_FOR`, `_FOLDER`). One alert per wait.
+
+```sh
+agent-sessions watch                                   # desktop notification after 30 s
+agent-sessions watch --after 60 --run 'curl -d @- ntfy.sh/your-topic'   # and a push to your phone
+agent-sessions watch --test                            # send one alert now, to check it shows up
+```
+
+**Read-only.** None of the tools, and not `watch`, can start, stop, answer or change a session.
 
 **Kept up to date.** The extension copies the server and command line into its own storage folder on each start, so the path you set up keeps working after updates. They need [Node.js](https://nodejs.org/) 20 or later, which Claude Code's npm install already brings; **Connect an Agent** warns you if it's missing. The command line keeps its own history index in your cache folder.
 

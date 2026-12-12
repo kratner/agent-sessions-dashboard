@@ -27,7 +27,8 @@ The "Waiting on you" column was confirmed working in real use on 2026-10-23. Cla
   - The reading code moved to `src/sources/claudeCodeReader.ts` (no VS Code imports), shared by the board and the agent tools, so they can't disagree.
   - The bundles ship in the extension as `dist/cli.mjs` and `dist/mcp.mjs`.
   - Installing (Keith, 2026-12-11: option a): the extension's own folder changes with every update, so on each start it copies them to `<global storage>/agent/`, and **Agent Sessions: Connect an Agent** hands out that path (runs `claude mcp add`, or copies MCP settings or the command line). No npm package for now.
-- [ ] **Notifications from outside VS Code.** With the command line, a script can tell you when a session starts waiting on you (phone, menu bar) even when VS Code isn't in front.
+- [x] **Notifications from outside VS Code (built, ships in the next release).** `agent-sessions watch` alerts once a session has waited 30 s: a desktop notification, and/or a `--run` command (Keith's Mac: `--run phone` into MingChat). One alert per wait. Pure timing logic in `WaitingTracker` (`src/agent/watch.ts`), tested.
+  - Later, if wanted: start it at login from **Connect an Agent** (a LaunchAgent on macOS, a Startup shortcut on Windows).
 - [ ] Optionally publish to [Open VSX](https://open-vsx.org) as well, for Cursor and VSCodium users.
 - [ ] Verified-publisher badge for Four Ounces: possible once the extension has been on the Marketplace for 6 months. The Marketplace blocked fourounces.live in the publisher profile, so the domain to verify is still open.
 

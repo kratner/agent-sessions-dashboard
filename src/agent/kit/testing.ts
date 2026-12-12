@@ -1,4 +1,4 @@
-/* four-ounces-agent kit v0.1.1 · kit/testing.ts
+/* four-ounces-agent kit v0.1.2 · kit/testing.ts
    Test harness: starts an app's MCP server over stdio exactly as an MCP client does, so a test can list its tools and
    call them. Use with node:test. Vendored copy: edit it in kratner/four-ounces-agent. */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

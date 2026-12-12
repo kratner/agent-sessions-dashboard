@@ -1,4 +1,4 @@
-/* four-ounces-agent kit v0.1.1 · kit/cli.ts
+/* four-ounces-agent kit v0.1.2 · kit/cli.ts
    Builds a command line from the tool registry: `<bin> <tool> [positional] [--flags]`, `--json` on every command,
    help and per-command usage generated from the schemas. Vendored copy: edit it in kratner/four-ounces-agent. */
 import { z } from 'zod';
@@ -113,8 +113,10 @@ export interface CliOptions {
   intro: string;
   /** Last lines of `help` (conventions, examples). */
   footer?: string;
-  /** Commands that aren't tools (login, logout, …): shown under "Setup". */
+  /** Commands that aren't tools (login, logout, …): shown under commandsHeading. */
   commands?: Record<string, Command>;
+  /** The help heading over `commands`. Default "Setup". */
+  commandsHeading?: string;
 }
 
 export function help(o: CliOptions): string {
@@ -122,7 +124,7 @@ export function help(o: CliOptions): string {
   const reads = o.tools.filter((t) => t.readOnly), writes = o.tools.filter((t) => !t.readOnly);
   const setup = Object.entries(o.commands ?? {}).map(([, c]) => `  ${c.usage}\n      ${c.description}`);
   return [o.intro,
-    ...(setup.length ? ['', 'Setup', ...setup] : []),
+    ...(setup.length ? ['', o.commandsHeading ?? 'Setup', ...setup] : []),
     ...(reads.length ? ['', 'Read', ...reads.map(line)] : []),
     ...(writes.length ? ['', 'Change', ...writes.map(line)] : []),
     '', `Add --json to any command for machine-readable output. "${o.bin} <command> --help" shows one command.`,
@@ -135,7 +137,9 @@ export async function runCommand(o: CliOptions, argv: string[]): Promise<string>
   argv = argv.filter((a) => a !== '--json');
   const [cmd, ...rest] = argv;
   if (!cmd || cmd === 'help' || cmd === '-h' || cmd === '--help') return help(o);
-  if (o.commands?.[cmd]) { await o.commands[cmd].run(rest); return ''; }
+  const c = o.commands?.[cmd];
+  if (c && (rest.includes('--help') || rest.includes('-h'))) return `${c.usage}\n\n${c.description}`;
+  if (c) { await c.run(rest); return ''; }
   const hit = resolve(o.tools, argv);
   if (!hit) throw new Error(`Unknown command "${cmd}${rest[0] && !rest[0].startsWith('-') ? ' ' + rest[0] : ''}". Run: ${o.bin} help`);
   const { tool: t, args } = hit;
