@@ -18,7 +18,7 @@ Works with Claude Code today, and built so other agents can be added as sources.
 - **Columns your way.** In the List view, drag a column's edge to resize it, and use **Columns** to show, hide and reorder columns, including optional Last prompt, Path, Agent and Started columns. The layout is saved for all your workspaces.
 - **Know what needs you.** A session waiting for your reply or approval gets its own column, a highlighted card and a count in the status bar. The card says what it's waiting for, such as a permission prompt or an open dialog.
 - **Search.** Filter either view as you type, by title, prompt, folder, where it runs or state. Matches are highlighted.
-- **Search your whole history.** Switch on **History** to search every past agent session on the machine, including what its subagents did, and resume any of them.
+- **Search your whole history.** Switch on **History** to search every past agent session on the machine (or on your other computers, from a synced copy), including what Claude said and what its subagents did, and resume any of them.
 - **Live.** Cards move as sessions change state. You never need to refresh.
 - **Every session, wherever it runs.** It shows agents in VS Code panels, in a terminal and in the background, across all your project folders.
 - **Click to open.** Clicking a card brings a session in this window to the front: its editor tab, or the terminal it's running in. An ended session is resumed. For a session running elsewhere, it tells you where.
@@ -81,12 +81,14 @@ Type in the search box in the header, or press `/` or Ctrl+F (⌘F on macOS) to 
 
 ### Searching history
 
-Click **History** next to the search box. While it's on, a **From history** section lists matching past sessions below the current ones, newest first.
+Click **History** next to the search box. While it's on, a **From history** section lists matching past sessions below the current ones, best matches first.
 
-- **What it searches:** every Claude Code session on this machine. For each one it reads the title, the folder and **every prompt you typed**, not just the last one. It doesn't search Claude's replies or tool output.
+- **What it searches:** every Claude Code session on this machine. For each one it reads the title, the folder, **every prompt you typed**, **Claude's replies**, and the start of **each tool call and its output** (the first 400 characters: where ids, file paths and ticket numbers usually are). So a session turns up even when the thing you're looking for, say a ticket id, was only ever in Claude's answer or in a tool call.
+- **Order:** sessions where every word is in a title or something you typed come first, then those that also need Claude's replies, then those that also need tool calls. Newest first within each. A line from a reply is marked **Claude:**, one from a tool call **Tool:**. The `agentSessions.historySearchIn` setting narrows the search to prompts only, or prompts and replies.
+- **Other computers:** Claude Code keeps each session only on the computer it ran on. If you sync a copy of another computer's `~/.claude/projects` folder (`.jsonl` files, or gzipped `.jsonl.gz`), add it to `agentSessions.historyFolders` with the computer's name, and its sessions are searched too. Their rows carry the computer's name; clicking one (or **Copy resume**) gives you the command to run there, since a session can only be resumed where it ran. A session that's on both computers is listed once, from this one.
 - **Results:** each row shows the session's title, folder, date and the line that matched. Click a row to resume the session, or use **Copy resume** to get the terminal command.
 - **Subagents:** work done inside a subagent counts too. A match there appears under its parent session, as **↳ Found in subagent: *task description***, with the matching line. If several subagents match, the first one is shown with **+N more subagents** to expand. Untick **Include subagents** to search only top-level sessions.
-- **Lots of matches:** up to 150 results all show. Above that you see the 25 most recent first, with a **Show all** button; the rest then load as you scroll. The `agentSessions.historyResultThreshold` setting moves that cut-off anywhere from 100 to 200.
+- **Lots of matches:** up to 150 results all show. Above that you see the 25 best first, with a **Show all** button; the rest then load as you scroll. The `agentSessions.historyResultThreshold` setting moves that cut-off anywhere from 100 to 200.
 - **Indexing:**
   - The first time you search history, the extension builds an index of your transcripts in the background, with a progress line. On a 1 GB history it took under 2 seconds.
   - After that it only reads what's new, and the index is cached between restarts.
@@ -112,7 +114,7 @@ The extension includes an MCP server and a command line, so an agent can read wh
 | `agent_sessions_sessions_list` | `agent-sessions ls [--ended] [--state …]` | What's running: waiting, working, idle. Ended sessions with `--ended` |
 | `agent_sessions_session_get` | `agent-sessions session get <id>` | One session, by id, the start of its id, or its title |
 | `agent_sessions_resume_command` | `agent-sessions session resume <id>` | The command that resumes it. It runs nothing, and warns if the session is still running |
-| `agent_sessions_history_search` | `agent-sessions search <words>` | Every past session, like the board's History search |
+| `agent_sessions_history_search` | `agent-sessions search <words> [--in prompts\|replies\|all]` | Every past session, like the board's History search, including the other computers' folders. Leaves out the session asking (`--include-current` to keep it); a result from another computer names it, and resumes only there |
 
 Add `--json` to any command for JSON.
 
@@ -144,7 +146,9 @@ agent-sessions watch --test                            # send one alert now, to 
 | `agentSessions.appearance` | `brand` | `brand` is the Four Ounces look: warm ink, or warm paper with a light VS Code theme. `vscode` follows your color theme. |
 | `agentSessions.endedWithinHours` | `24` | How far back to show ended sessions. `0` hides them. |
 | `agentSessions.showStatusBar` | `true` | Show the working and waiting counts in the status bar |
-| `agentSessions.historyResultThreshold` | `150` | History search: above this many matches (100–200), show the 25 most recent first, with a button to show all |
+| `agentSessions.historyResultThreshold` | `150` | History search: above this many matches (100–200), show the 25 best first, with a button to show all |
+| `agentSessions.historySearchIn` | `all` | History search: `all` (titles, prompts, Claude's replies, tool calls), `replies` (no tool calls) or `prompts` (titles and prompts only) |
+| `agentSessions.historyFolders` | `[]` | History search: more folders of sessions to search, e.g. `[{ "path": "/path/to/PC/projects", "machine": "Windows PC" }]`. The agent tools search them too |
 | `agentSessions.checkForUpdates` | `true` | Check GitHub for a newer release about once a day and offer to install it |
 
 ![The Four Ounces look with a light VS Code theme](media/screenshots/kanban-brand-light.png)

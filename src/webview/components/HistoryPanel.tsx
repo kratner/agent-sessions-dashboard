@@ -83,7 +83,7 @@ export function HistoryPanel({ query, terms, includeSubagents, onIncludeSubagent
         ? 'Searching…'
         : 'No past sessions match.'
       : needsExpand(total, threshold, expanded)
-        ? `Showing ${visible.length} of ${total} matches, most recent first`
+        ? `Showing ${visible.length} of ${total} matches, best first`
         : `${total} past session${total === 1 ? '' : 's'} match`;
 
   return (

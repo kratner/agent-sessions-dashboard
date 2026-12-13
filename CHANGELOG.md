@@ -2,6 +2,15 @@
 
 Each version starts with a short summary, then the details. The same text becomes that version's notes on the [Releases page](https://github.com/kratner/agent-sessions-dashboard/releases).
 
+## 0.12.0 (2026-12-13)
+
+History search now finds a session by anything said in it, on any of your computers: a ticket id that only ever appeared in Claude's answer or a tool call turns up.
+
+- **Searches Claude's replies and tool calls.** History search used to read only titles and what you typed. It now also reads Claude's replies and the start of each tool call and its output. Sessions where every word is in a title or something you typed still come first, then those that need replies, then tool calls; newest first within each. Rows say where the line came from (**Claude:** or **Tool:**). `agentSessions.historySearchIn` (`all`, `replies`, `prompts`) narrows it.
+- **Sessions from your other computers.** `agentSessions.historyFolders` adds folders of sessions copied from other computers (the same layout as `~/.claude/projects`, `.jsonl` or `.jsonl.gz`), each named for its computer. Their results show that name, and clicking one gives you the resume command to run there. A session on both computers is listed once. The command line and MCP server search the same folders (set `AGENT_SESSIONS_HISTORY_FOLDERS` to use them without VS Code).
+- **The agent tools leave out the session asking.** `agent-sessions search` from inside a Claude Code session (and the MCP tool) no longer lists that same session, which always matched its own question; `--include-current` keeps it. Their results say which computer a session ran on (`machine`, `resume_on`) and where the match came from (`matched_in`); `--in` narrows the search like the setting.
+- **Faster indexing.** Building the index no longer slows down on long transcripts: a check for a rare marker scanned to the end of the read buffer on every line. The first search over a 2 GB history now takes about 2 seconds. The index is rebuilt once after updating, because it now holds more.
+
 ## 0.11.1 (2026-12-13)
 
 Connect an Agent no longer leaves a terminal behind when it adds Agent Sessions to Claude Code.

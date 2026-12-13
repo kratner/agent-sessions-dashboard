@@ -77,6 +77,10 @@
         prompts: ['why is the orders query slow on the api', 'add an index on created_at'], subagents: [] },
       { sessionId: 'h4', title: 'Fix flaky login test', cwd: '/Users/you/dev/web', lastActivity: now - 80 * day,
         prompts: ['the login test fails one run in ten'], subagents: [] },
+      { sessionId: 'h5', title: 'Checkout page for the backpack', cwd: 'C:\\Users\\you\\dev\\shop', lastActivity: now - 16 * day, machine: 'Windows PC',
+        prompts: ['build the checkout page'], replies: ['Ticket SHOP-412 is the checkout page; it is assigned to you.'], subagents: [] },
+      { sessionId: 'h6', title: 'Weekly triage', cwd: '/Users/you/dev/web', lastActivity: now - 3 * day,
+        prompts: ['go through the open tickets'], replies: [], tools: ['get_ticket {"id":"SHOP-412"}'], subagents: [] },
     ];
     function has(text, terms) { var t = text.toLowerCase(); return terms.every(function (x) { return t.indexOf(x) >= 0; }); }
     function snippetOf(list, terms) { return list.filter(function (p) { return terms.some(function (x) { return p.toLowerCase().indexOf(x) >= 0; }); }).pop(); }
@@ -85,17 +89,21 @@
       var hits = [];
       if (terms.indexOf('deploy') >= 0) {
         for (var i = 0; i < 340; i++) hits.push({ sessionId: 'd' + i, title: 'Deploy pipeline change #' + (340 - i), cwd: '/Users/you/dev/infra',
-          lastActivity: now - (i + 8) * day, promptSnippet: 'update the deploy step for the staging cluster', subagents: [] });
+          lastActivity: now - (i + 8) * day, matchedIn: 'prompt', snippet: 'update the deploy step for the staging cluster', snippetKind: 'prompt', subagents: [] });
       }
       past.forEach(function (s) {
-        var parent = has([s.title, s.cwd].concat(s.prompts).join('\n'), terms);
+        // Where the terms are found, best first: what was typed, Claude's replies, tool calls.
+        var levels = [[s.title, s.cwd].concat(s.prompts), s.replies || [], s.tools || []];
+        var level = -1;
+        for (var l = 0; l < 3 && level < 0; l++) if (has([].concat.apply([], levels.slice(0, l + 1)).join('\n'), terms)) level = l;
         var subs = m.includeSubagents ? s.subagents.filter(function (a) { return has(a.label + '\n' + a.text, terms); }) : [];
-        if (!parent && !subs.length) return;
-        hits.push({ sessionId: s.sessionId, title: s.title, cwd: s.cwd, lastActivity: s.lastActivity,
-          promptSnippet: parent ? snippetOf(s.prompts, terms) : undefined,
+        if (level < 0 && !subs.length) return;
+        var kind = ['prompt', 'reply', 'tool'][level < 0 ? 0 : level];
+        hits.push({ sessionId: s.sessionId, title: s.title, cwd: s.cwd, lastActivity: s.lastActivity, machine: s.machine, matchedIn: kind, level: level < 0 ? 0 : level,
+          snippet: level >= 0 ? snippetOf(levels[level], terms) || snippetOf(s.prompts, terms) : undefined, snippetKind: level >= 0 ? kind : undefined,
           subagents: subs.map(function (a) { return { agentId: a.agentId, label: a.label, agentType: a.agentType, depth: a.depth, snippet: a.text }; }) });
       });
-      hits.sort(function (a, b) { return b.lastActivity - a.lastActivity; });
+      hits.sort(function (a, b) { return (a.level || 0) - (b.level || 0) || b.lastActivity - a.lastActivity; });
       var indexing = params.get('indexing') === '1';
       return { type: 'historyResults', requestId: m.requestId, offset: m.offset, total: hits.length,
         hits: hits.slice(m.offset, m.offset + m.limit),

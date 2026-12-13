@@ -6,6 +6,8 @@ import { after, before, test } from 'node:test';
 import { parseArgs, resolve } from '../src/agent/kit/cli.ts';
 import { startMcp, type McpHarness } from '../src/agent/kit/testing.ts';
 import { TOOLS, byName } from '../src/agent/tools.ts';
+import * as zlib from 'node:zlib';
+import { agentHistoryFolders, historySources, parseHistoryFolders, writeAgentConfig } from '../src/history/folders.ts';
 
 // A synthetic Claude Code config folder:
 //   sessions/<pid>.json   one live session (this test's own PID, so it counts as running), waiting
@@ -15,7 +17,9 @@ const LIVE = 'aaaa1111-0000-4000-8000-000000000001';
 const ENDED = 'bbbb2222-0000-4000-8000-000000000002';
 const config = fs.mkdtempSync(path.join(os.tmpdir(), 'as-agent-'));
 const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'as-agent-cache-'));
-const env = { CLAUDE_CONFIG_DIR: config, AGENT_SESSIONS_CACHE_DIR: cache };
+const pc = fs.mkdtempSync(path.join(os.tmpdir(), 'as-agent-pc-'));
+const REMOTE = 'cccc3333-0000-4000-8000-000000000003';
+const env = { CLAUDE_CONFIG_DIR: config, AGENT_SESSIONS_CACHE_DIR: cache, AGENT_SESSIONS_HISTORY_FOLDERS: JSON.stringify([{ path: pc, machine: 'Windows PC' }]) };
 
 const user = (id: string, text: string) =>
   JSON.stringify({ parentUuid: null, isSidechain: false, type: 'user', message: { role: 'user', content: text }, timestamp: '2026-12-01T12:00:00Z', cwd: '/work/api', sessionId: id });
@@ -35,9 +39,17 @@ before(() => {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, `${LIVE}.jsonl`), [JSON.stringify({ type: 'custom-title', customTitle: 'Deploy API', sessionId: LIVE }), user(LIVE, 'deploy the api to staging')].join('\n') + '\n');
   fs.writeFileSync(path.join(dir, `${ENDED}.jsonl`), [JSON.stringify({ type: 'ai-title', aiTitle: 'Fix parser', sessionId: ENDED }), user(ENDED, 'fix the flaky parser test'), JSON.stringify({ type: 'last-prompt', lastPrompt: 'fix the flaky parser test', sessionId: ENDED })].join('\n') + '\n');
+  // A session copied from another computer, found only through Claude's reply.
+  fs.mkdirSync(path.join(pc, 'g--acelib'));
+  fs.writeFileSync(path.join(pc, 'g--acelib', `${REMOTE}.jsonl.gz`), zlib.gzipSync([
+    JSON.stringify({ type: 'custom-title', customTitle: 'Order Form Buildout', sessionId: REMOTE }),
+    JSON.stringify({ parentUuid: null, isSidechain: false, type: 'user', message: { role: 'user', content: 'start the buildout' }, cwd: 'G:\\acelib', sessionId: REMOTE }),
+    JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Task 86bd43f1b: Bugout Backpack Checkout.' }] } }),
+  ].join('\n') + '\n'));
 });
 
 after(() => {
+  fs.rmSync(pc, { recursive: true, force: true });
   fs.rmSync(config, { recursive: true, force: true });
   fs.rmSync(cache, { recursive: true, force: true });
 });
@@ -88,6 +100,49 @@ test('history.search: finds a past session by words from its prompt', async () =
   assert.equal(r.results[0].id, ENDED);
   assert.match(r.results[0].match, /flaky parser/);
   assert.equal((await run('history.search', { query: 'nothing like this' })).total, 0);
+});
+
+test('history.search: Claude\'s replies, from another computer, with where to resume', async () => {
+  const r = await run('history.search', { query: '86bd43f1b' });
+  assert.equal(r.total, 1);
+  const [h] = r.results;
+  assert.equal(h.id, REMOTE);
+  assert.equal(h.machine, 'Windows PC');
+  assert.equal(h.matched_in, 'reply');
+  assert.equal(h.resume_on, 'Windows PC');
+  assert.match(byName('history.search')!.text!(r), /Windows PC · acelib[\s\S]*\[Claude's reply\][\s\S]*resume on Windows PC/);
+  assert.equal((await run('history.search', { query: '86bd43f1b', in: 'prompts' })).total, 0);
+  const s = await run('session.resume', { id: 'cccc3333' });
+  assert.match(s.warning, /ran on Windows PC/);
+});
+
+test('history.search leaves out the session making the call, unless asked', async () => {
+  process.env.CLAUDE_CODE_SESSION_ID = ENDED;
+  try {
+    const r = await run('history.search', { query: 'flaky parser' });
+    assert.equal(r.total, 0);
+    assert.match(r.left_out, /this session/);
+    assert.equal((await run('history.search', { query: 'flaky parser', include_current: true })).total, 1);
+  } finally {
+    delete process.env.CLAUDE_CODE_SESSION_ID;
+  }
+});
+
+test('history folders: parsed from the setting, env first, else config.json beside the script', async () => {
+  assert.deepEqual(parseHistoryFolders([{ path: '/x/SecondaryOffice', machine: 'PC' }, { path: '/y/Laptop' }, { path: ' ' }, 7, '/z/Old']), [
+    { path: '/x/SecondaryOffice', machine: 'PC' }, { path: '/y/Laptop', machine: 'Laptop' }, { path: '/z/Old', machine: 'Old' },
+  ]);
+  assert.equal(parseHistoryFolders([{ path: '~/copies' }])[0].path, path.join(os.homedir(), 'copies'));
+  assert.deepEqual(historySources('/home/.claude/projects', [{ path: '/home/.claude/projects', machine: 'me' }, { path: '/pc', machine: 'PC' }]), [
+    { dir: '/home/.claude/projects' }, { dir: '/pc', machine: 'PC' },
+  ], 'this machine\'s own folder is not added twice');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'as-agent-cfg-'));
+  assert.equal(await writeAgentConfig(dir, [{ path: '/pc', machine: 'PC' }]), true);
+  assert.equal(await writeAgentConfig(dir, [{ path: '/pc', machine: 'PC' }]), false, 'unchanged: not rewritten');
+  assert.deepEqual(agentHistoryFolders({}, path.join(dir, 'mcp.mjs')), [{ path: '/pc', machine: 'PC' }]);
+  assert.deepEqual(agentHistoryFolders({ AGENT_SESSIONS_HISTORY_FOLDERS: '[]' }, path.join(dir, 'mcp.mjs')), [], 'the environment wins');
+  assert.deepEqual(agentHistoryFolders({}, path.join(os.tmpdir(), 'nowhere', 'mcp.mjs')), []);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('command line: aliases and free-text queries parse', () => {

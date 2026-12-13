@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { compact, findTool, short, tool, type Tool } from './kit/tool.ts';
 import { ClaudeCodeReader, claudeConfigDir, resumeCommand } from '../sources/claudeCodeReader';
 import { HistoryIndex } from '../history/historyIndex';
-import type { AgentSession, HistoryHit, SessionState } from '../shared/types';
+import { agentHistoryFolders, historySources } from '../history/folders';
+import type { AgentSession, HistoryHit, MatchKind, SessionState } from '../shared/types';
 
 const HOUR = 3600_000;
 const STATE_ORDER: SessionState[] = ['waiting', 'busy', 'idle', 'ended'];
@@ -28,10 +29,13 @@ async function sessions(endedWithinHours: number): Promise<AgentSession[]> {
 
 let index: HistoryIndex | undefined;
 async function history(): Promise<HistoryIndex> {
-  index ??= new HistoryIndex(path.join(claudeConfigDir(), 'projects'), path.join(cacheDir(), 'history-index-v1.json'));
+  index ??= new HistoryIndex(historySources(path.join(claudeConfigDir(), 'projects'), agentHistoryFolders()), path.join(cacheDir(), 'history-index-v1.json'));
   await index.refresh();
   return index;
 }
+
+/** The last part of a folder path, from this machine or another (Windows paths too). */
+const folderBase = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 const iso = (ms: number | undefined) => (ms ? new Date(ms).toISOString() : undefined);
 
@@ -61,7 +65,8 @@ function summary(s: AgentSession, full = false) {
   });
 }
 
-type Summary = ReturnType<typeof summary>;
+/** A session found only in history may come from another computer: `machine`, and `resume_on` for its resume command. */
+type Summary = ReturnType<typeof summary> & { machine?: string; resume_on?: string };
 
 function line(s: Summary): string {
   const bits = [s.title, s.waiting_for ? `waiting for: ${s.waiting_for}` : '', s.where ?? '', s.folder ? path.basename(s.folder) : '', s.last_activity ? ago(Date.parse(s.last_activity)) : ''];
@@ -95,23 +100,33 @@ async function find(ref: string): Promise<Summary> {
   if (old.length > 1) throw new Error(`"${ref}" matches ${old.length} past sessions. Use more of the id.`);
   if (old.length === 1) {
     const h = old[0];
-    return compact({ id: h.sessionId, title: h.title, state: 'ended' as SessionState, folder: h.cwd, last_activity: iso(h.lastActivity), resume: resumeCommand({ id: h.sessionId, cwd: h.cwd }) });
+    return compact({ id: h.sessionId, title: h.title, state: 'ended' as SessionState, machine: h.machine, folder: h.cwd, last_activity: iso(h.lastActivity), resume: resumeCommand({ id: h.sessionId, cwd: h.cwd }), resume_on: h.machine });
   }
   throw new Error(`No session matches "${ref}". Try history.search with a word from it.`);
 }
+
+const KIND_LABEL: Record<MatchKind, string> = { prompt: 'your prompt', reply: "Claude's reply", tool: 'a tool call' };
 
 function hitSummary(h: HistoryHit) {
   return compact({
     id: h.sessionId,
     title: h.title,
+    machine: h.machine,
     folder: h.cwd,
     last_activity: iso(h.lastActivity),
-    match: h.promptSnippet,
-    subagents: h.subagents.slice(0, 3).map((a) => compact({ label: a.label, type: a.agentType, match: a.snippet })),
+    matched_in: h.matchedIn,
+    match: h.snippet,
+    match_from: h.snippetKind,
+    subagents: h.subagents.slice(0, 3).map((a) => compact({ label: a.label, type: a.agentType, match: a.snippet, match_from: a.snippetKind })),
     more_subagents: h.subagents.length > 3 ? h.subagents.length - 3 : undefined,
     resume: resumeCommand({ id: h.sessionId, cwd: h.cwd }),
+    /** Set for a session from another computer: the resume command works only there. */
+    resume_on: h.machine,
   });
 }
+
+/** The session this tool runs inside, when an agent calls it (Claude Code sets this for the tools it starts). */
+const currentSession = () => process.env.CLAUDE_CODE_SESSION_ID || undefined;
 
 const stateField = z.enum(['waiting', 'busy', 'idle', 'ended']).optional().describe('Only sessions in this state: waiting (on the user), busy (working), idle, ended');
 
@@ -146,10 +161,11 @@ export const TOOLS: Tool[] = [
     text: (s: Summary) => [
       `${s.title}  (${s.id})`,
       `${STATE_LABEL[s.state as SessionState]}${s.waiting_for ? `: ${s.waiting_for}` : ''}${s.where ? ` · ${s.where}` : ''}${s.pid ? ` · process ${s.pid}` : ''}`,
+      s.machine ? `Ran on: ${s.machine}` : '',
       s.folder ? `Folder: ${s.folder}` : '',
       s.last_activity ? `Last activity: ${s.last_activity} (${ago(Date.parse(s.last_activity))})` : '',
       s.last_prompt ? `Last prompt: ${short(s.last_prompt, 300)}` : '',
-      s.resume ? `Resume: ${s.resume}` : '',
+      s.resume ? `Resume${s.resume_on ? ` (on ${s.resume_on})` : ''}: ${s.resume}` : '',
     ].filter(Boolean).join('\n'),
   }),
   tool({
@@ -159,32 +175,47 @@ export const TOOLS: Tool[] = [
     input: { id: z.string().describe('Session id, id prefix or exact title') },
     run: async ({ id }) => {
       const s = await find(id);
-      return compact({ id: s.id, title: s.title, command: resumeCommand({ id: s.id!, cwd: s.folder }), warning: s.state !== 'ended' ? `This session is still running (${s.state}${s.where ? `, in ${s.where}` : ''}).` : undefined });
+      const warning = s.state !== 'ended'
+        ? `This session is still running (${s.state}${s.where ? `, in ${s.where}` : ''}).`
+        : s.machine ? `This session ran on ${s.machine}: run the command there.` : undefined;
+      return compact({ id: s.id, title: s.title, machine: s.machine, command: resumeCommand({ id: s.id!, cwd: s.folder }), warning });
     },
     text: (r: { command: string; warning?: string }) => (r.warning ? `# ${r.warning}\n` : '') + r.command,
   }),
   tool({
     name: 'history.search', title: 'Search session history', readOnly: true, rest: 'query', aliases: ['search'],
-    description: 'Searches every past Claude Code session on this machine by its title, folder and the prompts the user typed (not Claude\'s replies), including subagent sessions, which roll up to their parent. '
-      + 'All words must match. Newest first; each result has the matching line and its resume command. The first search builds an index (a few seconds); later ones are instant.',
+    description: 'Searches every past Claude Code session by its title, folder, the prompts the user typed, Claude\'s replies, and the start of each tool call and its output, '
+      + 'including subagent sessions, which roll up to their parent. Also searches folders of sessions copied from other computers, when set up '
+      + '(agentSessions.historyFolders in VS Code); those results name the machine, and resume only there. All words must match. '
+      + 'Best matches first (found in what the user typed, then in Claude\'s replies, then in tool calls), newest first within each. '
+      + 'Leaves out the session making the call. Each result has the matching line and its resume command. The first search builds an index (a few seconds); later ones are instant.',
     input: {
       query: z.string().min(1).describe('Words to find'),
+      in: z.enum(['prompts', 'replies', 'all']).optional().describe('What to search: prompts (titles and what the user typed), replies (also Claude\'s replies), all (also tool calls; default)'),
       subagents: z.boolean().optional().describe('Also match subagent transcripts (default true)'),
+      include_current: z.boolean().optional().describe('Also list the session making this call (default false)'),
       limit: z.number().int().positive().max(200).optional().describe('Most results to return (default 20)'),
     },
-    run: async ({ query, subagents, limit }) => {
+    run: async ({ query, in: scope, subagents, include_current, limit }) => {
       const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-      const hits = (await history()).search(terms, { includeSubagents: subagents ?? true });
-      return { total: hits.length, results: hits.slice(0, limit ?? 20).map(hitSummary) };
+      const current = include_current ? undefined : currentSession();
+      const all = (await history()).search(terms, { includeSubagents: subagents ?? true, scope: scope ?? 'all' });
+      const hits = current ? all.filter((h) => h.sessionId !== current) : all;
+      return compact({
+        total: hits.length,
+        results: hits.slice(0, limit ?? 20).map(hitSummary),
+        left_out: hits.length < all.length ? `this session (${current}), which also matches` : undefined,
+      });
     },
-    text: (r: { total: number; results: ReturnType<typeof hitSummary>[] }) => {
-      if (!r.total) return 'No past sessions match.';
+    text: (r: { total: number; results: ReturnType<typeof hitSummary>[]; left_out?: string }) => {
+      if (!r.total) return 'No past sessions match.' + (r.left_out ? ` (Left out ${r.left_out}.)` : '');
       const rows = r.results.map((h) => [
-        `  ${h.id!.slice(0, 8)}  ${h.title} · ${h.folder ? path.basename(h.folder) + ' · ' : ''}${ago(Date.parse(h.last_activity!))}`,
-        h.match ? `            ${short(h.match, 100)}` : '',
+        `  ${h.id!.slice(0, 8)}  ${h.title} · ${h.machine ? `${h.machine} · ` : ''}${h.folder ? folderBase(h.folder) + ' · ' : ''}${ago(Date.parse(h.last_activity!))}`,
+        h.match ? `            ${h.match_from && h.match_from !== 'prompt' ? `[${KIND_LABEL[h.match_from as MatchKind]}] ` : ''}${short(h.match, 100)}` : '',
         ...(h.subagents ?? []).map((a) => `            ↳ ${a.label}${a.match ? `: ${short(a.match, 80)}` : ''}`),
+        h.resume_on ? `            resume on ${h.resume_on}: ${h.resume}` : '',
       ].filter(Boolean).join('\n'));
-      return `${r.total} session${r.total === 1 ? '' : 's'}${r.total > r.results.length ? `, newest ${r.results.length} shown` : ''}\n${rows.join('\n')}`;
+      return `${r.total} session${r.total === 1 ? '' : 's'}${r.total > r.results.length ? `, best ${r.results.length} shown` : ''}\n${rows.join('\n')}`;
     },
   }),
 ];

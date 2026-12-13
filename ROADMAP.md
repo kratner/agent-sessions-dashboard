@@ -19,6 +19,7 @@
 | 0.9.0 | 2026-11-09 | Remove a session from the board: hide it, or end an orphan's process |
 | 0.11.0 | 2026-12-11 | Alerts outside VS Code: `agent-sessions watch` (desktop notification and/or your own command) |
 | 0.10.0 | 2026-12-11 | For agents and scripts: MCP server and `agent-sessions` command line (read-only), Connect an Agent; Sponsor button |
+| 0.12.0 | 2026-12-13 | History search reads Claude's replies and tool calls, and folders from other computers; agent search leaves out the asking session ([planning #109](https://github.com/kratner/planning/issues/109)) |
 
 The "Waiting on you" column was confirmed working in real use on 2026-10-23. Claude Code's status files do report sessions waiting for approval, so no hook is needed.
 

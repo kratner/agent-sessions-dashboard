@@ -134,12 +134,21 @@ export class DashboardPanel implements vscode.Disposable {
       }
       case 'openHistory': {
         const source = this.store.sources.find((s) => s.id === HISTORY_SOURCE);
-        if (source) await source.open(historySession(message.ref));
+        if (message.ref.machine) {
+          // Its transcript is only a copy: Claude Code can resume it only on the computer it ran on.
+          const command = source?.resumeCommand?.(historySession(message.ref));
+          const COPY = 'Copy Resume Command';
+          const pick = await vscode.window.showInformationMessage(
+            `"${message.ref.title}" ran on ${message.ref.machine}. Resume it there.`,
+            ...(command ? [COPY] : []),
+          );
+          if (pick === COPY) await this.copyResume(command, message.ref.machine);
+        } else if (source) await source.open(historySession(message.ref));
         break;
       }
       case 'copyHistoryResume': {
         const source = this.store.sources.find((s) => s.id === HISTORY_SOURCE);
-        await this.copyResume(source?.resumeCommand?.(historySession(message.ref)));
+        await this.copyResume(source?.resumeCommand?.(historySession(message.ref)), message.ref.machine);
         break;
       }
     }
@@ -179,10 +188,10 @@ export class DashboardPanel implements vscode.Disposable {
     }
   }
 
-  private async copyResume(command: string | undefined): Promise<void> {
+  private async copyResume(command: string | undefined, machine?: string): Promise<void> {
     if (!command) return;
     await vscode.env.clipboard.writeText(command);
-    vscode.window.setStatusBarMessage('$(check) Resume command copied', 3000);
+    vscode.window.setStatusBarMessage(`$(check) Resume command copied${machine ? `: run it on ${machine}` : ''}`, 3000);
   }
 
   private post(): void {

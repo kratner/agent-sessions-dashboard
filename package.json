@@ -2,7 +2,7 @@
   "name": "agent-sessions-dashboard",
   "displayName": "Agent Sessions Dashboard",
   "description": "See every AI coding agent session you have running, as a Kanban board or a list, and spot the one that's waiting on you.",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "publisher": "fourounces",
   "author": {
     "name": "Four Ounces",
@@ -107,6 +107,30 @@
           "minimum": 100,
           "maximum": 200,
           "description": "History search: above this many matching past sessions, show the 25 most recent first, with a button to show them all."
+        },
+        "agentSessions.historySearchIn": {
+          "type": "string",
+          "enum": ["all", "replies", "prompts"],
+          "enumDescriptions": [
+            "Titles, your prompts, Claude's replies, and the start of each tool call and its output.",
+            "Titles, your prompts and Claude's replies.",
+            "Titles and your prompts only (as before 0.12.0)."
+          ],
+          "default": "all",
+          "description": "History search: what to look in. Results found in your prompts come first, then those found in Claude's replies, then in tool calls."
+        },
+        "agentSessions.historyFolders": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+              "path": { "type": "string", "description": "A folder laid out like ~/.claude/projects: project folders holding <session>.jsonl or .jsonl.gz files." },
+              "machine": { "type": "string", "description": "The computer the sessions ran on, shown on their results. Defaults to the folder's name." }
+            }
+          },
+          "markdownDescription": "History search: more folders of Claude Code sessions to search, such as a synced copy of another computer's `~/.claude/projects`. Results from them name the computer, and resume only there. A session that is also on this computer is listed once, from here. The agent command line and MCP server search them too."
         },
         "agentSessions.checkForUpdates": {
           "type": "boolean",

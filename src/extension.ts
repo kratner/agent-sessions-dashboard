@@ -1,8 +1,9 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { connectAgent, installAgent } from './connectAgent';
+import { connectAgent, installAgent, syncAgentConfig } from './connectAgent';
 import { DashboardPanel, VIEW_TYPE } from './dashboardPanel';
 import { HistoryService } from './history/historyService';
+import { historySources, parseHistoryFolders } from './history/folders';
 import { initLog, log } from './log';
 import { SessionStore } from './sessionStore';
 import { ClaudeCodeSource, claudeConfigDir } from './sources/claudeCode';
@@ -24,9 +25,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Register new agent systems here.
   const store = new SessionStore([new ClaudeCodeSource(endedWithinMs)], context.globalState);
   // Built on the first history search, then cached per machine in the extension's storage.
+  // agentSessions.historyFolders adds transcripts copied from other computers.
+  const historySourcesNow = () => historySources(path.join(claudeConfigDir(), 'projects'), parseHistoryFolders(config().get('historyFolders')));
   const history = new HistoryService(
-    path.join(claudeConfigDir(), 'projects'),
+    historySourcesNow(),
     path.join(context.globalStorageUri.fsPath, 'history-index-v1.json'),
+    () => config().get<'prompts' | 'replies' | 'all'>('historySearchIn', 'all'),
   );
 
   // Keep the agent command line and MCP server at a path that survives updates (see connectAgent.ts).
@@ -68,6 +72,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (e.affectsConfiguration('agentSessions')) {
         updateStatus(store.current);
         void store.refresh();
+      }
+      if (e.affectsConfiguration('agentSessions.historyFolders')) {
+        history.setSources(historySourcesNow());
+        void syncAgentConfig(context);
       }
     }),
   );

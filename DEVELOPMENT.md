@@ -161,7 +161,7 @@ The production build fails if either bundle leaves an import unbundled. The host
 - `?theme=light` simulates a light VS Code theme, which switches the brand look to paper.
 - `?view=list` shows the List view.
 - `?q=api` fills the search box.
-- `&history=1` switches History on, with invented past sessions. `q=deploy` returns 340 of them, to show the short list. `q=breaking` matches only inside subagents.
+- `&history=1` switches History on, with invented past sessions. `q=deploy` returns 340 of them, to show the short list. `q=breaking` matches only inside subagents. `q=shop-412` finds one session by a prompt-free reply on another computer (Windows PC) and one by a tool call.
 - `&indexing=1` shows the indexing progress line.
 
 The README screenshots in `media/screenshots/` are taken from this page.

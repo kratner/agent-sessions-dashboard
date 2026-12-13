@@ -420,6 +420,17 @@ body[data-appearance='brand'] .pill.state-waiting.nonzero {
   white-space: nowrap;
 }
 
+.hist-from {
+  margin-right: 5px;
+  font-weight: 600;
+}
+
+.hist-machine {
+  padding: 0 5px;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+}
+
 .hist-snippet {
   margin-top: 3px;
   color: var(--muted);

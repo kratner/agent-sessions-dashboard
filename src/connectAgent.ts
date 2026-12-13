@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { log } from './log';
 import { addToClaudeCode, connectLines, installAgentFiles, MIN_NODE, nodeMajor } from './agent/install';
+import { parseHistoryFolders, writeAgentConfig } from './history/folders';
 
 // "Agent Sessions: Connect an Agent": lets Claude (or any MCP client or script) read the board through
 // the bundled MCP server and command line. Installing copies the bundles to a path that survives updates;
@@ -16,6 +17,17 @@ export async function installAgent(context: vscode.ExtensionContext): Promise<vo
     if (written.length) log.info(`agent files updated in ${agentDir(context)}: ${written.join(', ')}`);
   } catch (err) {
     log.error('could not install the agent command line and MCP server', err);
+  }
+  await syncAgentConfig(context);
+}
+
+/** Hands the history folders setting to the command line and MCP server (config.json beside them). */
+export async function syncAgentConfig(context: vscode.ExtensionContext): Promise<void> {
+  try {
+    const folders = parseHistoryFolders(vscode.workspace.getConfiguration('agentSessions').get('historyFolders'));
+    if (await writeAgentConfig(agentDir(context), folders)) log.info(`agent config updated: ${folders.length} history folder(s)`);
+  } catch (err) {
+    log.error('could not write the agent config', err);
   }
 }
 

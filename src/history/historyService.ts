@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { log } from '../log';
-import type { HistoryHit, HistoryIndexStatus } from '../shared/types';
-import { HistoryIndex } from './historyIndex';
+import type { HistoryHit, HistoryIndexStatus, HistoryScope } from '../shared/types';
+import { HistoryIndex, type HistorySource } from './historyIndex';
 
 const STATUS_THROTTLE_MS = 300;
 
@@ -14,8 +14,13 @@ export class HistoryService implements vscode.Disposable {
   private pending?: NodeJS.Timeout;
   private refreshing?: Promise<void>;
 
-  constructor(projectsDir: string, cacheFile: string) {
-    this.index = new HistoryIndex(projectsDir, cacheFile, (s) => this.emitStatus(s));
+  constructor(sources: HistorySource[], cacheFile: string, private readonly scope: () => HistoryScope) {
+    this.index = new HistoryIndex(sources, cacheFile, (s) => this.emitStatus(s));
+  }
+
+  /** The folders changed (agentSessions.historyFolders): the next query indexes them. */
+  setSources(sources: HistorySource[]): void {
+    this.index.setSources(sources);
   }
 
   /**
@@ -25,7 +30,7 @@ export class HistoryService implements vscode.Disposable {
   query(query: string, includeSubagents: boolean, exclude: Set<string>, offset: number, limit: number) {
     this.ensureFresh();
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits: HistoryHit[] = this.index.search(terms, { includeSubagents, exclude });
+    const hits: HistoryHit[] = this.index.search(terms, { includeSubagents, exclude, scope: this.scope() });
     return { total: hits.length, hits: hits.slice(offset, offset + limit), status: this.index.status };
   }
 

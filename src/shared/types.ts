@@ -30,14 +30,25 @@ export interface AgentSession {
 }
 
 /** A past session matching a history search. Subagent matches roll up to their parent. */
+/** Where a history match was found, best first: what the user typed (and titles), Claude's replies, tool calls and their output. */
+export type MatchKind = 'prompt' | 'reply' | 'tool';
+
+/** How much of a transcript history search looks at. */
+export type HistoryScope = 'prompts' | 'replies' | 'all';
+
 export interface HistoryHit {
   sessionId: string;
   title: string;
   cwd?: string;
   /** Epoch ms of the newest activity in the session or its subagents. */
   lastActivity: number;
-  /** Excerpt of the parent's prompt that matched, if the parent itself matched. */
-  promptSnippet?: string;
+  /** The best place every term was found, in the session or one of its subagents. Results sort by this, then newest first. */
+  matchedIn: MatchKind;
+  /** Set when the session ran on another computer: the name its transcripts folder was given. */
+  machine?: string;
+  /** Excerpt of the parent's text that matched, if the parent itself matched. */
+  snippet?: string;
+  snippetKind?: MatchKind;
   /** Subagents whose own transcript matched, newest first. */
   subagents: {
     agentId: string;
@@ -46,7 +57,15 @@ export interface HistoryHit {
     /** 1 = started by the session, 2 = started by a subagent, … */
     depth: number;
     snippet?: string;
+    snippetKind?: MatchKind;
   }[];
+}
+
+/** A folder of Claude Code transcripts from another computer (same layout as ~/.claude/projects; .jsonl or .jsonl.gz). */
+export interface HistoryFolder {
+  path: string;
+  /** The computer it came from, shown on its results. */
+  machine: string;
 }
 
 export interface HistoryIndexStatus {
@@ -89,6 +108,8 @@ export interface HistoryRef {
   title: string;
   cwd?: string;
   lastActivity: number;
+  /** Set when the session ran on another computer: it can only be resumed there. */
+  machine?: string;
 }
 
 export type WebviewMessage =
