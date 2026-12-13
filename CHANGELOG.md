@@ -2,6 +2,12 @@
 
 Each version starts with a short summary, then the details. The same text becomes that version's notes on the [Releases page](https://github.com/kratner/agent-sessions-dashboard/releases).
 
+## 0.11.1 (2026-12-13)
+
+Connect an Agent no longer leaves a terminal behind when it adds Agent Sessions to Claude Code.
+
+- **Add to Claude Code runs in the background.** It runs `claude mcp add` itself and tells you what happened: connected, already connected, or why it couldn't, with a button to copy the command. No leftover "Agent Sessions: connect" terminal, so you won't get VS Code's "wants to relaunch the terminal" warning on it when another extension (Claude Code, for one) changes the terminal environment. If VS Code can't find `claude` on its PATH, it falls back to a terminal as before.
+
 ## 0.11.0 (2026-12-11)
 
 Agent Sessions can now tell you when a session is waiting on you while you're away from VS Code: run `agent-sessions watch` for a desktop notification, or hook it to your phone.

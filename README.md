@@ -100,7 +100,7 @@ The extension includes an MCP server and a command line, so an agent can read wh
 
 **To connect:** run **Agent Sessions: Connect an Agent** from the Command Palette, then pick one of:
 
-- **Add to Claude Code:** runs `claude mcp add agent-sessions -s user -- node "…/mcp.mjs"` in a terminal, so every Claude Code session can use it.
+- **Add to Claude Code:** runs `claude mcp add agent-sessions -s user -- node "…/mcp.mjs"` for you and says whether it connected (or was already connected), so every Claude Code session can use it. If VS Code can't find `claude`, it runs the command in a terminal instead.
 - **Copy MCP settings for another app:** an `mcpServers` entry for Claude Desktop, Cursor and other MCP clients.
 - **Copy the command line:** for scripts, or to alias as `agent-sessions` in your shell.
 

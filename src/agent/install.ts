@@ -43,6 +43,35 @@ export function connectLines(dir: string) {
   };
 }
 
+/** What `claude mcp add` did: added, already there, no `claude` on the PATH, or another error. */
+export type ClaudeAddResult =
+  | { status: 'added' | 'already'; output: string }
+  | { status: 'no-claude' }
+  | { status: 'failed'; output: string };
+
+type Exec = (file: string, args: string[], cb: (err: (Error & { code?: unknown }) | null, stdout: string, stderr: string) => void) => void;
+const realExec: Exec = (file, args, cb) => {
+  execFile(file, args, { timeout: 30000, windowsHide: true }, (err, out, errOut) => cb(err, String(out), String(errOut)));
+};
+
+/** The arguments of `claude mcp add` for the MCP server at `mcp` (user scope: every project). */
+export const claudeAddArgs = (mcp: string) => ['mcp', 'add', 'agent-sessions', '-s', 'user', '--', 'node', mcp];
+
+/**
+ * Runs `claude mcp add` without a terminal and says what happened. Claude Code exits 1 with
+ * "already exists" when the server is there, which counts as connected, not as an error.
+ */
+export function addToClaudeCode(mcp: string, exec: Exec = realExec): Promise<ClaudeAddResult> {
+  return new Promise((resolve) => {
+    exec('claude', claudeAddArgs(mcp), (err, stdout, stderr) => {
+      const output = `${stdout}\n${stderr}`.trim();
+      if (err && err.code === 'ENOENT') return resolve({ status: 'no-claude' });
+      if (/already exists/i.test(output)) return resolve({ status: 'already', output });
+      resolve(err ? { status: 'failed', output: output || err.message } : { status: 'added', output });
+    });
+  });
+}
+
 /** The installed Node's major version, or undefined when `node` isn't on the PATH. */
 export function nodeMajor(): Promise<number | undefined> {
   return new Promise((resolve) => {

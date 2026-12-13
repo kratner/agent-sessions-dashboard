@@ -1,10 +1,10 @@
 import * as vscode from 'vscode';
 import { log } from './log';
-import { connectLines, installAgentFiles, MIN_NODE, nodeMajor } from './agent/install';
+import { addToClaudeCode, connectLines, installAgentFiles, MIN_NODE, nodeMajor } from './agent/install';
 
 // "Agent Sessions: Connect an Agent": lets Claude (or any MCP client or script) read the board through
 // the bundled MCP server and command line. Installing copies the bundles to a path that survives updates;
-// connecting only copies a line or, if asked, runs `claude mcp add` in a terminal the user can see.
+// connecting only copies a line or, if asked, runs `claude mcp add` in the background and says what happened.
 
 /** The folder the agent files are kept in, outside the versioned extension folder. */
 export const agentDir = (context: vscode.ExtensionContext) => vscode.Uri.joinPath(context.globalStorageUri, 'agent').fsPath;
@@ -32,14 +32,37 @@ export async function connectAgent(context: vscode.ExtensionContext): Promise<vo
   const items: Item[] = [
     {
       label: '$(terminal) Add to Claude Code',
-      description: 'runs claude mcp add in a terminal',
+      description: 'runs claude mcp add',
       detail: lines.claude,
       run: async () => {
-        const t = vscode.window.createTerminal({ name: 'Agent Sessions: connect' });
-        t.show();
-        t.sendText(lines.claude, true);
-        void vscode.window.showInformationMessage(
-          'Added for every project. Start a new Claude Code session and ask "is anything waiting on me?". If it says agent-sessions already exists, it was already connected.');
+        // Runs in the background, so no terminal is left open (one that VS Code later flags as
+        // needing a relaunch whenever another extension changes the terminal environment).
+        const result = await vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title: 'Adding Agent Sessions to Claude Code…' },
+          () => addToClaudeCode(lines.mcp));
+        log.info(`claude mcp add: ${result.status}${'output' in result && result.output ? ` (${result.output})` : ''}`);
+        const tryIt = 'Start a new Claude Code session and ask "is anything waiting on me?".';
+        switch (result.status) {
+          case 'added':
+            return void vscode.window.showInformationMessage(`Connected: Agent Sessions is added to Claude Code for every project. ${tryIt}`);
+          case 'already':
+            return void vscode.window.showInformationMessage(`Already connected: Claude Code has Agent Sessions for every project. ${tryIt}`);
+          case 'no-claude': {
+            // \`claude\` isn't on the extension's PATH (it may still be on the shell's): fall back to a terminal.
+            const t = vscode.window.createTerminal({ name: 'Agent Sessions: connect' });
+            t.show();
+            t.sendText(lines.claude, true);
+            return void vscode.window.showInformationMessage(
+              `Running claude mcp add in a terminal. ${tryIt} If it says agent-sessions already exists, it was already connected.`);
+          }
+          case 'failed': {
+            const go = await vscode.window.showErrorMessage(
+              `Couldn't add Agent Sessions to Claude Code: ${result.output.split('\n')[0]}`, 'Copy the Command', 'Show Log');
+            if (go === 'Copy the Command') await copy(lines.claude, 'the claude mcp add command')();
+            if (go === 'Show Log') log.show();
+            return;
+          }
+        }
       },
     },
     { label: '$(copy) Copy the Claude Code command', detail: lines.claude, run: copy(lines.claude, 'the claude mcp add command') },

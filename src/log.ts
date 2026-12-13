@@ -12,5 +12,6 @@ export function initLog(context: vscode.ExtensionContext): vscode.LogOutputChann
 
 export const log = {
   info: (message: string) => channel?.info(message),
+  show: () => channel?.show(true),
   error: (message: string, err?: unknown) => channel?.error(err ? `${message}: ${err instanceof Error ? err.stack ?? err.message : String(err)}` : message),
 };
