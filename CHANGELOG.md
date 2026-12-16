@@ -2,6 +2,16 @@
 
 Each version starts with a short summary, then the details. The same text becomes that version's notes on the [Releases page](https://github.com/kratner/agent-sessions-dashboard/releases).
 
+## 0.12.1 (2026-12-16)
+
+The board no longer goes empty after VS Code restarts its extensions, and Refresh always answers.
+
+- **The board reconnects by itself.** VS Code restarts all extensions when it updates one of them, or when you choose Restart Extensions. A board that was open stayed as a tab with nothing behind it: empty, with a Refresh button that did nothing, until you closed it and opened it again. Now it is replaced with a working one, in the same editor group and without taking the focus, within about two seconds of being in view.
+- **Open Dashboard replaces a disconnected board** instead of opening a second one beside it.
+- **Refresh shows that it's working**, and if the extension doesn't answer within 8 seconds the board says the connection is lost instead of looking empty or up to date.
+- **A failed read no longer empties the board.** It keeps the last sessions it read, and says "Loading sessions…" until the first read finishes instead of showing none.
+- **Less work in the background.** While VS Code has a hidden board unloaded, the extension stops sending it updates every 15 seconds; it gets the latest state when you come back to it.
+
 ## 0.12.0 (2026-12-13)
 
 History search now finds a session by anything said in it, on any of your computers: a ticket id that only ever appeared in Claude's answer or a tool call turns up.

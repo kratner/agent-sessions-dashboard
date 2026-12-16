@@ -69,3 +69,28 @@ test('hide persists, survives a failed list, and new activity brings the session
   store.dispose();
   again.dispose();
 });
+
+test('a failed list keeps the last good one on the board, and an unread store is not "empty"', async () => {
+  let list: () => Promise<AgentSession[]> = () => Promise.reject(new Error('boom'));
+  const store = new SessionStore([source(() => list())]);
+  let fired = 0;
+  store.onDidChange(() => fired++);
+  await store.refresh();
+  assert.equal(store.loaded, false); // nothing read yet: the board says Loading, not "no sessions"
+  assert.equal(fired, 0);
+
+  list = async () => [session('a', 'busy')];
+  await store.refresh();
+  assert.equal(store.loaded, true);
+  assert.equal(store.current.length, 1);
+
+  list = () => Promise.reject(new Error('boom'));
+  await store.refresh();
+  assert.deepEqual(store.current.map((s) => s.id), ['a']);
+
+  list = async () => []; // really none
+  await store.refresh();
+  assert.equal(store.current.length, 0);
+  assert.equal(store.loaded, true);
+  store.dispose();
+});

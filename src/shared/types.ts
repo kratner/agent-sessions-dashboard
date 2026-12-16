@@ -88,6 +88,8 @@ export interface ListColumnPref {
 export interface DashboardState {
   type: 'state';
   sessions: AgentSession[];
+  /** The first read of the sessions hasn't finished, so an empty list means nothing yet. */
+  loading: boolean;
   viewId: string;
   /** Saved List view layout (global, not per workspace); absent until the user changes it. */
   listColumns?: ListColumnPref[];

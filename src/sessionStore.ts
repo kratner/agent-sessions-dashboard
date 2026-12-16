@@ -25,6 +25,8 @@ export class SessionStore implements vscode.Disposable {
   private hidden: HiddenMap;
   /** A source failed on the last refresh, so a session missing from the list may still exist. */
   private listFailed = false;
+  /** Each source's last good list, shown while that source is failing. */
+  private readonly lastGood = new Map<string, AgentSession[]>();
 
   /** `memory` keeps the hidden sessions across restarts (the extension's global state). */
   constructor(
@@ -66,6 +68,11 @@ export class SessionStore implements vscode.Disposable {
     }
   }
 
+  /** False until a source has answered once: an empty `current` then means "not read yet", not "none". */
+  get loaded(): boolean {
+    return this.lastGood.size > 0;
+  }
+
   get current(): AgentSession[] {
     return this.sessions;
   }
@@ -96,17 +103,23 @@ export class SessionStore implements vscode.Disposable {
       let failed = false;
       const lists = await Promise.all(
         this.sources.map((s) =>
-          s.list().catch((err) => {
-            failed = true;
-            log.error(`${s.label} failed to list sessions`, err);
-            return [] as AgentSession[];
-          }),
+          s.list().then(
+            (list) => {
+              if (this.runningSince === started) this.lastGood.set(s.id, list);
+              return list;
+            },
+            (err) => {
+              failed = true;
+              log.error(`${s.label} failed to list sessions`, err);
+              return this.lastGood.get(s.id) ?? [];
+            },
+          ),
         ),
       );
       if (this.runningSince === started) {
         this.listFailed = failed;
         this.listed = lists.flat().sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || b.updatedAt - a.updatedAt);
-        await this.publish();
+        if (this.loaded) await this.publish();
       }
     } finally {
       // A newer refresh may have taken over from this one (see STUCK_MS); leave its flag alone.

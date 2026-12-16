@@ -68,6 +68,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         DashboardPanel.revive(panel, context, store, history);
       },
     }),
+    // After the serializer, so a tab VS Code can still restore is restored rather than replaced.
+    DashboardPanel.keepConnected(context, store, history),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('agentSessions')) {
         updateStatus(store.current);

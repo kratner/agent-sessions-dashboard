@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentSession, DashboardState, HostMessage, ListColumnPref } from '../../shared/types';
+import type { AgentSession, DashboardState, HostMessage, ListColumnPref, WebviewMessage } from '../../shared/types';
 import { clampThreshold } from '../historyPaging';
 import { defaultColumns, normalizeColumns } from '../listColumns';
 import { filterSessions, searchTerms } from '../search';
@@ -11,6 +11,8 @@ import { getUiState, log, post, setUiState } from '../vscodeApi';
 const TICK_MS = 15_000;
 /** The host resends state every 15 s; this long without one means updates stopped arriving. */
 const QUIET_MS = 40_000;
+/** The host answers a request at once; this long without an answer means nobody is listening. */
+const ANSWER_MS = 8_000;
 
 export function ViewManager() {
   const [state, setState] = useState<DashboardState>();
@@ -22,7 +24,24 @@ export function ViewManager() {
   const [history, setHistory] = useState(() => getUiState().history ?? false);
   const [includeSubagents, setIncludeSubagents] = useState(() => getUiState().includeSubagents ?? true);
   const [showHidden, setShowHidden] = useState(() => getUiState().showHidden ?? false);
+  const [asking, setAsking] = useState(false);
+  const [lost, setLost] = useState(false);
+  const answerTimer = useRef<number>();
   const searchRef = useRef<HTMLInputElement>(null);
+
+  /** Ask the host for state, and say so on the board if no answer comes. */
+  const ask = (message: WebviewMessage) => {
+    post(message);
+    answerTimer.current ??= window.setTimeout(() => {
+      answerTimer.current = undefined;
+      setAsking(false);
+      setLost(true);
+    }, ANSWER_MS);
+  };
+  const refresh = () => {
+    setAsking(true);
+    ask({ type: 'refresh' });
+  };
 
   useEffect(() => {
     let first = true;
@@ -31,6 +50,10 @@ export function ViewManager() {
       const m = event.data;
       if (m?.type !== 'state') return; // history messages are handled by HistoryPanel
       lastState = Date.now();
+      window.clearTimeout(answerTimer.current);
+      answerTimer.current = undefined;
+      window.setTimeout(() => setAsking(false), 400); // long enough to see that Refresh did something
+      setLost(false);
       if (first) {
         first = false;
         log('info', `first state received: ${m.sessions.length} sessions`);
@@ -43,7 +66,7 @@ export function ViewManager() {
     };
     window.addEventListener('message', onMessage);
     log('info', 'webview script running; sending ready');
-    post({ type: 'ready' });
+    ask({ type: 'ready' });
     const tick = setInterval(() => setNow(Date.now()), TICK_MS);
     // Self-heal: if state stops arriving while the board is on screen, ask for it. Coming back to
     // the board (focus) also asks, so it never shows what it had when you looked away.
@@ -51,10 +74,10 @@ export function ViewManager() {
       const quiet = Date.now() - lastState;
       if (document.visibilityState === 'visible' && quiet > QUIET_MS) {
         lastState = Date.now(); // one request per quiet spell, not one per check
-        post({ type: 'resync', reason: `no update for ${Math.round(quiet / 1000)}s` });
+        ask({ type: 'resync', reason: `no update for ${Math.round(quiet / 1000)}s` });
       }
     }, 10_000);
-    const onFocus = () => post({ type: 'resync', reason: 'focus' });
+    const onFocus = () => ask({ type: 'resync', reason: 'focus' });
     const onVisible = () => document.visibilityState === 'visible' && onFocus();
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisible);
@@ -64,6 +87,7 @@ export function ViewManager() {
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(tick);
       clearInterval(watchdog);
+      window.clearTimeout(answerTimer.current);
     };
   }, []);
 
@@ -202,14 +226,20 @@ export function ViewManager() {
               ) : null}
             </>
           ) : null}
-          <button className="icon-button" title="Refresh" aria-label="Refresh" onClick={() => post({ type: 'refresh' })}>
+          <button className={asking ? 'icon-button asking' : 'icon-button'} title="Refresh" aria-label="Refresh" aria-busy={asking} onClick={refresh}>
             ↻
           </button>
         </div>
       </header>
       <main className="content">
-        {!state ? (
-          <p className="placeholder">Loading sessions…</p>
+        {lost ? (
+          <p className="notice" role="status">
+            This board lost its connection to the extension{state ? ', so what it shows may be out of date' : ''}. If it doesn’t come back in
+            a few seconds, run <strong>Agent Sessions: Open Dashboard</strong> from the Command Palette.
+          </p>
+        ) : null}
+        {!state || state.loading ? (
+          lost ? null : <p className="placeholder">Loading sessions…</p>
         ) : (
           <>
             {allSessions.length === 0 ? (
