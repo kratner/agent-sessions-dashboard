@@ -22,9 +22,11 @@ test('installAgentFiles copies the bundles, then only what changed', async () =>
 test('connectLines quotes the path, which often has spaces', () => {
   const dir = path.join('/Users/me/Library/Application Support/Code/User/globalStorage/fourounces.agent-sessions-dashboard', 'agent');
   const l = connectLines(dir);
-  assert.equal(l.claude, `claude mcp add agent-sessions -s user -- node "${dir}/mcp.mjs"`);
-  assert.deepEqual(JSON.parse(l.json), { mcpServers: { 'agent-sessions': { command: 'node', args: [`${dir}/mcp.mjs`] } } });
-  assert.equal(l.cli, `node "${dir}/cli.mjs" waiting`);
+  // path.join, as connectLines does: \ on Windows, / elsewhere.
+  const mcp = path.join(dir, 'mcp.mjs'), cli = path.join(dir, 'cli.mjs');
+  assert.equal(l.claude, `claude mcp add agent-sessions -s user -- node "${mcp}"`);
+  assert.deepEqual(JSON.parse(l.json), { mcpServers: { 'agent-sessions': { command: 'node', args: [mcp] } } });
+  assert.equal(l.cli, `node "${cli}" waiting`);
 });
 
 test('addToClaudeCode: added, already there, no claude, failed', async () => {

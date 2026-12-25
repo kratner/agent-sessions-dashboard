@@ -20,7 +20,9 @@ export function parseHistoryFolders(value: unknown): HistoryFolder[] {
   for (const v of value) {
     const p = typeof v === 'string' ? v : typeof v?.path === 'string' ? v.path : '';
     if (!p.trim()) continue;
-    const full = p.trim().replace(/^~(?=$|[\\/])/, os.homedir());
+    // path.join for the ~ case, so Windows gets C:\Users\me\copies, not C:\Users\me/copies. Other paths stay as given.
+    const t = p.trim();
+    const full = /^~(?=$|[\\/])/.test(t) ? path.join(os.homedir(), t.slice(1)) : t;
     const machine = typeof v?.machine === 'string' && v.machine.trim() ? v.machine.trim() : path.basename(full);
     out.push({ path: full, machine });
   }
